@@ -4,6 +4,8 @@ Twice-weekly reorder suggestions for Freshroots, based on the company's written 
 
 **Live:** https://freshroots-demand-planner-gold.vercel.app · **Spec:** [PRD.md](PRD.md)
 
+Pushes to `main` deploy to production automatically through Vercel's GitHub integration.
+
 ## How it works
 
 1. Every Monday and Thursday at 7 am IST (Vercel Cron), or on demand, the app reads sales, stock and the festival calendar from Neon Postgres, plus open purchase orders from Zoho Inventory.
