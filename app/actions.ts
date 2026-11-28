@@ -6,12 +6,14 @@ import { executeRun } from "@/lib/run";
 import { summariseReasons } from "@/lib/ai";
 import { draftPoForOrder } from "@/lib/orders";
 import { CAN, label, requireRole } from "@/lib/user";
+import { DEMO_MESSAGE, isDemo } from "@/lib/demo";
 
 export type ActionState = { ok?: string; error?: string } | null;
 
 const refreshAll = () => ["/", "/pipeline", "/review", "/orders", "/losses", "/data"].forEach((p) => revalidatePath(p));
 
 export async function runNow(): Promise<ActionState> {
+  if (await isDemo()) return { error: DEMO_MESSAGE };
   const r = await executeRun("manual");
   refreshAll();
   return r.error ? { error: r.error } : { ok: `Run #${r.runId} finished` };
@@ -19,6 +21,7 @@ export async function runNow(): Promise<ActionState> {
 
 // The planner's decision on a flag (EC-40, 41, 42, 43). Approved orders become draft POs in Zoho (EC-53 to 56, 60).
 export async function decide(_: ActionState, form: FormData): Promise<ActionState> {
+  if (await isDemo()) return { error: DEMO_MESSAGE };
   const user = await requireRole(CAN.decide, "approve, change or reject suggestions");
   if (typeof user === "string") return { error: user };
   const flagId = Number(form.get("flagId"));
@@ -54,6 +57,7 @@ export async function decide(_: ActionState, form: FormData): Promise<ActionStat
 }
 
 export async function retryDraftPo(_: ActionState, form: FormData): Promise<ActionState> {
+  if (await isDemo()) return { error: DEMO_MESSAGE };
   const user = await requireRole([...CAN.orders, ...CAN.decide], "create purchase orders");
   if (typeof user === "string") return { error: user };
   const r = await draftPoForOrder(Number(form.get("id")), label(user));
@@ -62,6 +66,7 @@ export async function retryDraftPo(_: ActionState, form: FormData): Promise<Acti
 }
 
 export async function setOrderStatus(_: ActionState, form: FormData): Promise<ActionState> {
+  if (await isDemo()) return { error: DEMO_MESSAGE };
   const user = await requireRole(CAN.orders, "update orders");
   if (typeof user === "string") return { error: user };
   const id = Number(form.get("id"));
@@ -75,6 +80,7 @@ export async function setOrderStatus(_: ActionState, form: FormData): Promise<Ac
 
 // Loop 3: log a loss and evaluate the kill switch (EC-47, 48, 49, 52).
 export async function logLoss(_: ActionState, form: FormData): Promise<ActionState> {
+  if (await isDemo()) return { error: DEMO_MESSAGE };
   const user = await requireRole(CAN.losses, "record losses");
   if (typeof user === "string") return { error: user };
   const month = String(form.get("month") ?? "");
@@ -113,6 +119,7 @@ export async function logLoss(_: ActionState, form: FormData): Promise<ActionSta
 }
 
 export async function setBaseline(_: ActionState, form: FormData): Promise<ActionState> {
+  if (await isDemo()) return { error: DEMO_MESSAGE };
   const user = await requireRole(CAN.losses, "set loss baselines");
   if (typeof user === "string") return { error: user };
   const sku = String(form.get("sku"));
@@ -126,6 +133,7 @@ export async function setBaseline(_: ActionState, form: FormData): Promise<Actio
 }
 
 export async function resumeSku(_: ActionState, form: FormData): Promise<ActionState> {
+  if (await isDemo()) return { error: DEMO_MESSAGE };
   const user = await requireRole(CAN.resume, "resume a paused product");
   if (typeof user === "string") return { error: user };
   const id = Number(form.get("id"));
@@ -137,6 +145,7 @@ export async function resumeSku(_: ActionState, form: FormData): Promise<ActionS
 }
 
 export async function generateSummary(): Promise<ActionState> {
+  if (await isDemo()) return { error: DEMO_MESSAGE };
   const rows = await q<{ sku: string; action: string; suggested: number; final: number | null; reason: string }>(
     `select s.name as sku, d.action, f.qty as suggested, d.final_qty as final, d.reason
        from decisions d join flags f on f.id = d.flag_id join skus s on s.sku_id = f.sku_id
